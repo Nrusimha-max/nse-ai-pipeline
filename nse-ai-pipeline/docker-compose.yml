@@ -1,0 +1,71 @@
+services:
+  timescaledb:
+    image: timescale/timescaledb:latest-pg14
+    container_name: timescaledb
+    environment:
+      POSTGRES_DB: stock_data
+      POSTGRES_USER: ts_user
+      POSTGRES_PASSWORD: ts_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - tsdata:/var/lib/postgresql/data
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+
+  mongo:
+    image: mongo:6
+    container_name: mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+
+  redis:
+    image: redis:7
+    container_name: redis
+    ports:
+      - "6379:6379"
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+
+  prefect:
+    image: prefecthq/prefect:3.5.0-python3.10
+    container_name: prefect
+    ports:
+      - "4200:4200"
+    command: ["prefect", "server", "start", "--host", "0.0.0.0"]
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nse_app
+    env_file:
+      - ./.env.list
+    environment:
+      PREFECT_API_URL: http://prefect:4200/api
+      NEWS_API_KEY: ${NEWS_API_KEY}
+    depends_on:
+      - timescaledb
+      - mongo
+      - redis
+      - prefect
+    volumes:
+      - ./app:/opt/app
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    command: ["bash", "-c", "sleep 8 && python -u /opt/app/prefect_flow.py"]
+
+volumes:
+  tsdata:
+  mongodata:
